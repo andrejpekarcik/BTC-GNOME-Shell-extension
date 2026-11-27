@@ -1,4 +1,5 @@
 /* Apply Pixeloid across the entire GNOME Shell UI while this extension is enabled */
+/* Note: GNOME Shell's St CSS parser rejects quoted font names after the first term in font-family. */
 stage,
 #panel,
 #overview,
@@ -9,14 +10,14 @@ stage,
 .osd-window,
 .switcher-popup,
 .dash-label {
-    font-family: "Pixeloid Sans", "Pixeloid Mono", sans-serif !important;
+    font-family: "Pixeloid Sans", sans-serif !important;
 }
 
 .web-login-url-label,
 #LookingGlassDebugFlags .lg-debug-flag-button StLabel,
 #LookingGlassEvaluator .evaluator-results,
 .lg-dialog .actor-link {
-    font-family: "Pixeloid Mono", "Pixeloid Sans", monospace !important;
+    font-family: "Pixeloid Mono", monospace !important;
 }
 
 .btc-ticker-box {
@@ -24,13 +25,13 @@ stage,
 }
 
 .btc-ticker-label {
-    font-family: "Pixeloid Mono", "Pixeloid Sans", monospace !important;
+    font-family: "Pixeloid Mono", monospace !important;
     font-size: 18px;
     padding: 0 4px;
 }
 
 .btc-ticker-menu {
-    font-family: "Pixeloid Sans", "Pixeloid Mono", sans-serif !important;
+    font-family: "Pixeloid Sans", sans-serif !important;
 }
 
 .btc-menu-price {
