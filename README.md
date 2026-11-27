@@ -4,6 +4,7 @@ A lightweight GNOME Shell (45–50) top-panel extension that displays the live B
 
 ## Features
 - Shows `₿ $<price>` directly in the GNOME Shell top bar using **Pixeloid Mono**.
+- Applies **Pixeloid Sans** (and **Pixeloid Mono** for monospace areas) across the entire GNOME Shell UI (top bar, overview, menus, quick settings, notifications, dialogs) while enabled; disabling the extension automatically restores the default GNOME Shell font.
 - Dropdown menu styled with **Pixeloid Sans** and **Pixeloid Mono**:
   - Current BTC/USD price and 24h percentage change
   - 24h Low / High range
