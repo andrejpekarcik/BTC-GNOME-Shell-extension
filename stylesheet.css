@@ -4,7 +4,7 @@
 
 .btc-ticker-label {
     font-family: "Pixeloid Mono", "Pixeloid Sans", monospace;
-    font-size: 12px;
+    font-size: 18px;
     padding: 0 4px;
 }
 
@@ -14,25 +14,25 @@
 
 .btc-menu-price {
     font-family: "Pixeloid Mono", monospace;
-    font-size: 13px;
+    font-size: 18px;
 }
 
 .btc-menu-meta {
     font-family: "Pixeloid Mono", monospace;
-    font-size: 11px;
+    font-size: 14px;
     color: #9a9996;
 }
 
 .btc-menu-section-title {
     font-family: "Pixeloid Sans", sans-serif;
     font-weight: bold;
-    font-size: 11px;
+    font-size: 14px;
     color: #9a9996;
 }
 
 .btc-menu-item-label {
     font-family: "Pixeloid Sans", sans-serif;
-    font-size: 12px;
+    font-size: 16px;
 }
 
 .btc-change-up {
