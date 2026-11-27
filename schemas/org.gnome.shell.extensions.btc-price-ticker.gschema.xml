@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.btc-price-ticker"
+          path="/org/gnome/shell/extensions/btc-price-ticker/">
+    <key name="refresh-interval" type="i">
+      <default>60</default>
+      <range min="10" max="3600"/>
+      <summary>Refresh interval in seconds</summary>
+      <description>How frequently to fetch the BTC-USD price from Yahoo Finance.</description>
+    </key>
+  </schema>
+</schemalist>

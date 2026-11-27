@@ -1,0 +1,15 @@
+{
+  "uuid": "btc-price-ticker@local",
+  "name": "BTC Price Ticker",
+  "description": "Displays live Bitcoin (BTC-USD) price in the top panel using Yahoo Finance and Pixeloid fonts, with a dropdown menu to change the refresh interval.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.btc-price-ticker",
+  "version": 1
+}

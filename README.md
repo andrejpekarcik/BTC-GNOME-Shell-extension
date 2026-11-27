@@ -1,0 +1,39 @@
+# BTC Price Ticker (GNOME Shell Extension)
+
+A lightweight GNOME Shell (45–50) top-panel extension that displays the live Bitcoin price in USD from Yahoo Finance (`https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=10d`), styled with the locally installed **Pixeloid Mono** and **Pixeloid Sans** fonts.
+
+## Features
+- Shows `₿ $<price>` directly in the GNOME Shell top bar using **Pixeloid Mono**.
+- Dropdown menu styled with **Pixeloid Sans** and **Pixeloid Mono**:
+  - Current BTC/USD price and 24h percentage change
+  - 24h Low / High range
+  - Last updated timestamp (or error status)
+  - Selectable **Refresh Interval** (`15s`, `30s`, `1m`, `5m`, `15m`, `30m`), persisted via GSettings
+  - **Refresh Now** manual refresh action
+
+## Installation
+
+```bash
+./install.sh
+```
+
+Or install using `gnome-extensions`:
+
+```bash
+glib-compile-schemas schemas/
+gnome-extensions pack --force --extra-source=stylesheet.css
+gnome-extensions install --force btc-price-ticker@local.shell-extension.zip
+```
+
+> **Note (Wayland):** Newly installed extensions require logging out and logging back in once before GNOME Shell recognizes them. After logging back in, enable it with:
+>
+> ```bash
+> gnome-extensions enable btc-price-ticker@local
+> ```
+
+## Verification / Logs
+
+To view extension logs:
+```bash
+journalctl /usr/bin/gnome-shell -f | grep -i btc
+```
