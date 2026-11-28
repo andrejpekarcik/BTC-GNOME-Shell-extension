@@ -57,6 +57,26 @@ stage,
     font-size: 16px;
 }
 
+.btc-font-controls {
+    spacing: 6px;
+}
+
+.btc-font-btn {
+    font-family: "Pixeloid Mono", monospace !important;
+    font-size: 16px;
+    min-width: 28px;
+    min-height: 24px;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+
+.btc-font-value {
+    font-family: "Pixeloid Mono", monospace !important;
+    font-size: 14px;
+    min-width: 44px;
+    text-align: center;
+}
+
 .btc-change-up {
     color: #57e389;
 }

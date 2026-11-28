@@ -13,6 +13,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 const API_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=10d';
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 10;
+const DEFAULT_FONT_SIZE = 18;
+const MIN_FONT_SIZE = 9;
+const MAX_FONT_SIZE = 36;
 
 const REFRESH_INTERVALS = [
     {label: '15 seconds', seconds: 15},
@@ -89,6 +92,8 @@ class BtcPriceIndicator extends PanelMenu.Button {
         this._timeoutId = 0;
         this._cancellable = null;
         this._intervalItems = new Map();
+        this._menuItemLabels = [];
+        this._metaLabels = [];
         this._decoder = new TextDecoder('utf-8');
         this._session = new Soup.Session({
             timeout: 15,
@@ -110,12 +115,17 @@ class BtcPriceIndicator extends PanelMenu.Button {
 
         this._buildMenu();
 
-        this._settingsChangedId = this._settings.connect('changed::refresh-interval', () => {
+        this._intervalChangedId = this._settings.connect('changed::refresh-interval', () => {
             this._syncRefreshIntervalUi();
             this._scheduleNextRefresh();
         });
 
+        this._fontSizeChangedId = this._settings.connect('changed::font-size', () => {
+            this._syncFontSizeUi();
+        });
+
         this._syncRefreshIntervalUi();
+        this._syncFontSizeUi();
         this._fetchPrice();
         this._scheduleNextRefresh();
     }
@@ -135,6 +145,7 @@ class BtcPriceIndicator extends PanelMenu.Button {
             can_focus: false,
         });
         this._rangeItem.label.add_style_class_name('btc-menu-meta');
+        this._metaLabels.push(this._rangeItem.label);
         this.menu.addMenuItem(this._rangeItem);
 
         this._statusItem = new PopupMenu.PopupMenuItem('Updated: --', {
@@ -142,16 +153,79 @@ class BtcPriceIndicator extends PanelMenu.Button {
             can_focus: false,
         });
         this._statusItem.label.add_style_class_name('btc-menu-meta');
+        this._metaLabels.push(this._statusItem.label);
         this.menu.addMenuItem(this._statusItem);
 
+        const fontHeader = new PopupMenu.PopupSeparatorMenuItem('Font Size');
+        if (fontHeader.label) {
+            fontHeader.label.add_style_class_name('btc-menu-section-title');
+            this._metaLabels.push(fontHeader.label);
+        }
+        this.menu.addMenuItem(fontHeader);
+
+        const fontRow = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            can_focus: false,
+        });
+
+        const fontTitle = new St.Label({
+            text: 'Size',
+            y_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
+            style_class: 'btc-menu-item-label',
+        });
+        this._menuItemLabels.push(fontTitle);
+
+        const controls = new St.BoxLayout({
+            style_class: 'btc-font-controls',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        this._fontDecBtn = new St.Button({
+            label: '-',
+            style_class: 'button btc-font-btn',
+            can_focus: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._fontDecBtn.connect('clicked', () => {
+            this._adjustFontSize(-1);
+        });
+
+        this._fontValueLabel = new St.Label({
+            text: `${DEFAULT_FONT_SIZE}px`,
+            style_class: 'btc-font-value',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        this._fontIncBtn = new St.Button({
+            label: '+',
+            style_class: 'button btc-font-btn',
+            can_focus: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._fontIncBtn.connect('clicked', () => {
+            this._adjustFontSize(1);
+        });
+
+        controls.add_child(this._fontDecBtn);
+        controls.add_child(this._fontValueLabel);
+        controls.add_child(this._fontIncBtn);
+
+        fontRow.add_child(fontTitle);
+        fontRow.add_child(controls);
+        this.menu.addMenuItem(fontRow);
+
         const intervalHeader = new PopupMenu.PopupSeparatorMenuItem('Refresh Interval');
-        if (intervalHeader.label)
+        if (intervalHeader.label) {
             intervalHeader.label.add_style_class_name('btc-menu-section-title');
+            this._metaLabels.push(intervalHeader.label);
+        }
         this.menu.addMenuItem(intervalHeader);
 
         for (const option of REFRESH_INTERVALS) {
             const item = new PopupMenu.PopupMenuItem(option.label);
             item.label.add_style_class_name('btc-menu-item-label');
+            this._menuItemLabels.push(item.label);
             item.connect('activate', () => {
                 this._setRefreshInterval(option.seconds);
             });
@@ -163,10 +237,50 @@ class BtcPriceIndicator extends PanelMenu.Button {
 
         const refreshNowItem = new PopupMenu.PopupMenuItem('Refresh Now');
         refreshNowItem.label.add_style_class_name('btc-menu-item-label');
+        this._menuItemLabels.push(refreshNowItem.label);
         refreshNowItem.connect('activate', () => {
             this._fetchPrice();
         });
         this.menu.addMenuItem(refreshNowItem);
+    }
+
+    _getFontSize() {
+        const value = this._settings?.get_int('font-size') ?? DEFAULT_FONT_SIZE;
+        return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, value));
+    }
+
+    _adjustFontSize(delta) {
+        if (!this._settings)
+            return;
+
+        const next = Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, this._getFontSize() + delta));
+        if (next !== this._settings.get_int('font-size'))
+            this._settings.set_int('font-size', next);
+    }
+
+    _syncFontSizeUi() {
+        const size = this._getFontSize();
+        const itemSize = Math.max(11, size - 2);
+        const metaSize = Math.max(10, size - 4);
+
+        this._label.set_style(`font-size: ${size}px;`);
+        this._priceItem.label.set_style(`font-size: ${size}px;`);
+
+        for (const label of this._menuItemLabels)
+            label.set_style(`font-size: ${itemSize}px;`);
+
+        for (const label of this._metaLabels)
+            label.set_style(`font-size: ${metaSize}px;`);
+
+        this._fontValueLabel.set_text(`${size}px`);
+        this._fontValueLabel.set_style(`font-size: ${metaSize}px;`);
+
+        const canDec = size > MIN_FONT_SIZE;
+        const canInc = size < MAX_FONT_SIZE;
+        this._fontDecBtn.reactive = canDec;
+        this._fontDecBtn.opacity = canDec ? 255 : 110;
+        this._fontIncBtn.reactive = canInc;
+        this._fontIncBtn.opacity = canInc ? 255 : 110;
     }
 
     _getRefreshInterval() {
@@ -328,13 +442,21 @@ class BtcPriceIndicator extends PanelMenu.Button {
             this._session = null;
         }
 
-        if (this._settings && this._settingsChangedId) {
-            this._settings.disconnect(this._settingsChangedId);
-            this._settingsChangedId = 0;
+        if (this._settings) {
+            if (this._intervalChangedId) {
+                this._settings.disconnect(this._intervalChangedId);
+                this._intervalChangedId = 0;
+            }
+            if (this._fontSizeChangedId) {
+                this._settings.disconnect(this._fontSizeChangedId);
+                this._fontSizeChangedId = 0;
+            }
         }
 
         this._settings = null;
         this._intervalItems.clear();
+        this._menuItemLabels = [];
+        this._metaLabels = [];
 
         super.destroy();
     }
