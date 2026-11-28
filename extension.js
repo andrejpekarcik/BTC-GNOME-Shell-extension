@@ -26,13 +26,14 @@ const REFRESH_INTERVALS = [
     {label: '30 minutes', seconds: 1800},
 ];
 
-function formatUsd(value) {
+function formatUsd(value, showDecimals = true) {
     if (typeof value !== 'number' || !Number.isFinite(value))
         return '--';
 
+    const digits = showDecimals ? 2 : 0;
     return `$${value.toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
     })}`;
 }
 
@@ -89,6 +90,7 @@ class BtcPriceIndicator extends PanelMenu.Button {
         this._settings = settings;
         this._destroyed = false;
         this._hasLoadedOnce = false;
+        this._lastMarket = null;
         this._timeoutId = 0;
         this._cancellable = null;
         this._intervalItems = new Map();
@@ -124,8 +126,15 @@ class BtcPriceIndicator extends PanelMenu.Button {
             this._syncFontSizeUi();
         });
 
+        this._showDecimalsChangedId = this._settings.connect('changed::show-decimals', () => {
+            this._syncShowDecimalsUi();
+            if (this._lastMarket)
+                this._renderMarket(this._lastMarket);
+        });
+
         this._syncRefreshIntervalUi();
         this._syncFontSizeUi();
+        this._syncShowDecimalsUi();
         this._fetchPrice();
         this._scheduleNextRefresh();
     }
@@ -215,6 +224,18 @@ class BtcPriceIndicator extends PanelMenu.Button {
         fontRow.add_child(controls);
         this.menu.addMenuItem(fontRow);
 
+        this._decimalsItem = new PopupMenu.PopupSwitchMenuItem(
+            'Show Decimals',
+            this._getShowDecimals()
+        );
+        this._decimalsItem.label.add_style_class_name('btc-menu-item-label');
+        this._menuItemLabels.push(this._decimalsItem.label);
+        this._decimalsItem.connect('toggled', (_item, state) => {
+            if (this._settings && this._settings.get_boolean('show-decimals') !== state)
+                this._settings.set_boolean('show-decimals', state);
+        });
+        this.menu.addMenuItem(this._decimalsItem);
+
         const intervalHeader = new PopupMenu.PopupSeparatorMenuItem('Refresh Interval');
         if (intervalHeader.label) {
             intervalHeader.label.add_style_class_name('btc-menu-section-title');
@@ -281,6 +302,14 @@ class BtcPriceIndicator extends PanelMenu.Button {
         this._fontDecBtn.opacity = canDec ? 255 : 110;
         this._fontIncBtn.reactive = canInc;
         this._fontIncBtn.opacity = canInc ? 255 : 110;
+    }
+
+    _getShowDecimals() {
+        return this._settings?.get_boolean('show-decimals') ?? true;
+    }
+
+    _syncShowDecimalsUi() {
+        this._decimalsItem?.setToggleState(this._getShowDecimals());
     }
 
     _getRefreshInterval() {
@@ -388,8 +417,17 @@ class BtcPriceIndicator extends PanelMenu.Button {
 
     _updateDisplay(market) {
         this._hasLoadedOnce = true;
+        this._lastMarket = market;
 
-        const formattedPrice = formatUsd(market.price);
+        this._renderMarket(market);
+
+        const now = GLib.DateTime.new_now_local().format('%H:%M:%S');
+        this._statusItem.label.set_text(`Updated: ${now}`);
+    }
+
+    _renderMarket(market) {
+        const showDecimals = this._getShowDecimals();
+        const formattedPrice = formatUsd(market.price, showDecimals);
         this._label.set_text(`₿ ${formattedPrice}`);
 
         const changeText = formatChangePercent(market.changePercent);
@@ -408,14 +446,11 @@ class BtcPriceIndicator extends PanelMenu.Button {
         if (market.dayLow !== null && market.dayHigh !== null) {
             this._rangeItem.visible = true;
             this._rangeItem.label.set_text(
-                `24h: ${formatUsd(market.dayLow)} - ${formatUsd(market.dayHigh)}`
+                `24h: ${formatUsd(market.dayLow, showDecimals)} - ${formatUsd(market.dayHigh, showDecimals)}`
             );
         } else {
             this._rangeItem.visible = false;
         }
-
-        const now = GLib.DateTime.new_now_local().format('%H:%M:%S');
-        this._statusItem.label.set_text(`Updated: ${now}`);
     }
 
     _showError(reason) {
@@ -451,9 +486,14 @@ class BtcPriceIndicator extends PanelMenu.Button {
                 this._settings.disconnect(this._fontSizeChangedId);
                 this._fontSizeChangedId = 0;
             }
+            if (this._showDecimalsChangedId) {
+                this._settings.disconnect(this._showDecimalsChangedId);
+                this._showDecimalsChangedId = 0;
+            }
         }
 
         this._settings = null;
+        this._lastMarket = null;
         this._intervalItems.clear();
         this._menuItemLabels = [];
         this._metaLabels = [];

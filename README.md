@@ -10,6 +10,7 @@ A lightweight GNOME Shell (45–50) top-panel extension that displays the live B
   - 24h Low / High range
   - Last updated timestamp (or error status)
   - Live **Font Size** `-` / `+` controls (`9px`–`36px`, also available in Extension Preferences via `gnome-extensions prefs btc-price-ticker@local`), persisted via GSettings
+  - **Show Decimals** toggle/checkbox (in both the dropdown menu and Extension Preferences) to show or hide cents, persisted via GSettings
   - Selectable **Refresh Interval** (`15s`, `30s`, `1m`, `5m`, `15m`, `30m`), persisted via GSettings
   - **Refresh Now** manual refresh action
 

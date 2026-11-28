@@ -34,6 +34,18 @@ export default class BtcPricePreferences extends ExtensionPreferences {
         settings.bind('font-size', fontSizeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(fontSizeRow);
 
+        const decimalsRow = new Adw.ActionRow({
+            title: 'Show Decimals',
+            subtitle: 'Display two decimal places in USD prices',
+        });
+        const decimalsCheck = new Gtk.CheckButton({
+            valign: Gtk.Align.CENTER,
+        });
+        settings.bind('show-decimals', decimalsCheck, 'active', Gio.SettingsBindFlags.DEFAULT);
+        decimalsRow.add_suffix(decimalsCheck);
+        decimalsRow.set_activatable_widget(decimalsCheck);
+        appearanceGroup.add(decimalsRow);
+
         const refreshGroup = new Adw.PreferencesGroup({
             title: 'Data Refresh',
         });

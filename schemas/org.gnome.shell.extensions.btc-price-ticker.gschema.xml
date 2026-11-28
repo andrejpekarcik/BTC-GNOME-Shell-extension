@@ -14,5 +14,10 @@
       <summary>Ticker font size in pixels</summary>
       <description>Font size in pixels for the BTC price ticker and menu.</description>
     </key>
+    <key name="show-decimals" type="b">
+      <default>true</default>
+      <summary>Show decimal places</summary>
+      <description>Whether to display cents (two decimal places) for USD prices.</description>
+    </key>
   </schema>
 </schemalist>
