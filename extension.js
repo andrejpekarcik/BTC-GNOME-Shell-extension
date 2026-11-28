@@ -106,12 +106,21 @@ class BtcPriceIndicator extends PanelMenu.Button {
             style_class: 'panel-status-menu-box btc-ticker-box',
         });
 
+        this._btcIcon = new St.Label({
+            text: '₿',
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'btc-ticker-icon',
+            rotation_angle_z: 10,
+        });
+        this._btcIcon.set_pivot_point(0.5, 0.5);
+
         this._label = new St.Label({
-            text: '₿ ...',
+            text: '...',
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'btc-ticker-label',
         });
 
+        box.add_child(this._btcIcon);
         box.add_child(this._label);
         this.add_child(box);
 
@@ -287,6 +296,7 @@ class BtcPriceIndicator extends PanelMenu.Button {
         const itemSize = Math.max(11, size - 2);
         const metaSize = Math.max(10, size - 4);
 
+        this._btcIcon.set_style(`font-size: ${size}px;`);
         this._label.set_style(`font-size: ${size}px;`);
         this._priceItem.label.set_style(`font-size: ${size}px;`);
 
@@ -431,7 +441,7 @@ class BtcPriceIndicator extends PanelMenu.Button {
     _renderMarket(market) {
         const showDecimals = this._getShowDecimals();
         const formattedPrice = formatUsd(market.price, showDecimals);
-        this._label.set_text(`₿ ${formattedPrice}`);
+        this._label.set_text(formattedPrice);
 
         const changeText = formatChangePercent(market.changePercent);
         this._priceItem.label.remove_style_class_name('btc-change-up');
@@ -458,7 +468,7 @@ class BtcPriceIndicator extends PanelMenu.Button {
 
     _showError(reason) {
         if (!this._hasLoadedOnce)
-            this._label.set_text('₿ --');
+            this._label.set_text('--');
         this._statusItem.label.set_text(`Error: ${reason}`);
     }
 

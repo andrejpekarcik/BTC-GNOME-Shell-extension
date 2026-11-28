@@ -24,10 +24,16 @@ stage,
     spacing: 4px;
 }
 
+.btc-ticker-icon {
+    font-family: "Pixeloid Mono", monospace !important;
+    font-size: 18px;
+    padding: 0 2px 0 4px;
+}
+
 .btc-ticker-label {
     font-family: "Pixeloid Mono", monospace !important;
     font-size: 18px;
-    padding: 0 4px;
+    padding: 0 4px 0 2px;
 }
 
 .btc-ticker-menu {
