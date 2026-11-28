@@ -230,6 +230,9 @@ class BtcPriceIndicator extends PanelMenu.Button {
         );
         this._decimalsItem.label.add_style_class_name('btc-menu-item-label');
         this._menuItemLabels.push(this._decimalsItem.label);
+        this._decimalsItem.activate = () => {
+            this._decimalsItem.toggle();
+        };
         this._decimalsItem.connect('toggled', (_item, state) => {
             if (this._settings && this._settings.get_boolean('show-decimals') !== state)
                 this._settings.set_boolean('show-decimals', state);
@@ -247,9 +250,9 @@ class BtcPriceIndicator extends PanelMenu.Button {
             const item = new PopupMenu.PopupMenuItem(option.label);
             item.label.add_style_class_name('btc-menu-item-label');
             this._menuItemLabels.push(item.label);
-            item.connect('activate', () => {
+            item.activate = () => {
                 this._setRefreshInterval(option.seconds);
-            });
+            };
             this.menu.addMenuItem(item);
             this._intervalItems.set(option.seconds, item);
         }
