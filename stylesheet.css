@@ -40,9 +40,10 @@ stage,
     font-family: "Pixeloid Sans", sans-serif !important;
 }
 
-.btc-menu-price {
+.btc-menu-logo {
     font-family: "Pixeloid Mono", monospace !important;
-    font-size: 18px;
+    font-size: 26px;
+    padding: 4px 0;
 }
 
 .btc-menu-meta {

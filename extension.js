@@ -39,14 +39,6 @@ function formatUsd(value, showDecimals = true) {
     })}`;
 }
 
-function formatChangePercent(value) {
-    if (typeof value !== 'number' || !Number.isFinite(value))
-        return null;
-
-    const sign = value >= 0 ? '+' : '';
-    return `${sign}${value.toFixed(2)}%`;
-}
-
 function extractMarketData(payload) {
     const result = payload?.chart?.result?.[0];
     const meta = result?.meta;
@@ -159,12 +151,21 @@ const BtcPriceIndicator = GObject.registerClass(
         _buildMenu() {
             this.menu.box.add_style_class_name('btc-ticker-menu');
 
-            this._priceItem = new PopupMenu.PopupMenuItem('BTC/USD: Loading...', {
+            const logoItem = new PopupMenu.PopupBaseMenuItem({
                 reactive: false,
                 can_focus: false,
             });
-            this._priceItem.label.add_style_class_name('btc-menu-price');
-            this.menu.addMenuItem(this._priceItem);
+            this._menuBtcIcon = new St.Label({
+                text: '₿',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+                style_class: 'btc-menu-logo',
+                rotation_angle_z: 15,
+            });
+            this._menuBtcIcon.set_pivot_point(0.5, 0.5);
+            logoItem.add_child(this._menuBtcIcon);
+            this.menu.addMenuItem(logoItem);
 
             this._rangeItem = new PopupMenu.PopupMenuItem('24h: --', {
                 reactive: false,
@@ -365,10 +366,10 @@ const BtcPriceIndicator = GObject.registerClass(
 
         _syncMenuFontSizeUi() {
             const size = this._getMenuFontSize();
-            const priceSize = Math.min(MAX_FONT_SIZE, size + 2);
+            const logoSize = Math.min(48, Math.round(size * 1.6));
             const metaSize = Math.max(9, size - 2);
 
-            this._priceItem.label.set_style(`font-size: ${priceSize}px;`);
+            this._menuBtcIcon.set_style(`font-size: ${logoSize}px;`);
 
             for (const label of this._menuItemLabels)
                 label.set_style(`font-size: ${size}px;`);
@@ -518,19 +519,6 @@ const BtcPriceIndicator = GObject.registerClass(
             const showDecimals = this._getShowDecimals();
             const formattedPrice = formatUsd(market.price, showDecimals);
             this._label.set_text(formattedPrice);
-
-            const changeText = formatChangePercent(market.changePercent);
-            this._priceItem.label.remove_style_class_name('btc-change-up');
-            this._priceItem.label.remove_style_class_name('btc-change-down');
-
-            if (changeText !== null) {
-                this._priceItem.label.set_text(`BTC/USD  ${formattedPrice} (${changeText})`);
-                this._priceItem.label.add_style_class_name(
-                    market.changePercent >= 0 ? 'btc-change-up' : 'btc-change-down'
-                );
-            } else {
-                this._priceItem.label.set_text(`BTC/USD  ${formattedPrice}`);
-            }
 
             if (market.dayLow !== null && market.dayHigh !== null) {
                 this._rangeItem.visible = true;
