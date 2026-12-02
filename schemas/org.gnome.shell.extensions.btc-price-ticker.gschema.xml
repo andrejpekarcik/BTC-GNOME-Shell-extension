@@ -25,5 +25,10 @@
       <summary>Show decimal places</summary>
       <description>Whether to display cents (two decimal places) for USD prices.</description>
     </key>
+    <key name="show-symbols" type="b">
+      <default>true</default>
+      <summary>Show BTC and USD symbols in panel</summary>
+      <description>Whether to display the ₿ and $ glyphs in the GNOME Shell top panel.</description>
+    </key>
   </schema>
 </schemalist>

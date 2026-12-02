@@ -105,6 +105,18 @@ export default class BtcPricePreferences extends ExtensionPreferences {
         decimalsRow.set_activatable_widget(decimalsCheck);
         appearanceGroup.add(decimalsRow);
 
+        const symbolsRow = new Adw.ActionRow({
+            title: 'Show ₿ / $ in Panel',
+            subtitle: 'Display the Bitcoin and dollar glyphs in the top bar',
+        });
+        const symbolsCheck = new Gtk.CheckButton({
+            valign: Gtk.Align.CENTER,
+        });
+        settings.bind('show-symbols', symbolsCheck, 'active', Gio.SettingsBindFlags.DEFAULT);
+        symbolsRow.add_suffix(symbolsCheck);
+        symbolsRow.set_activatable_widget(symbolsCheck);
+        appearanceGroup.add(symbolsRow);
+
         const refreshGroup = new Adw.PreferencesGroup({
             title: 'Data Refresh',
         });

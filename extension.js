@@ -28,12 +28,13 @@ const REFRESH_INTERVALS = [
     { label: '30 minutes', seconds: 1800 },
 ];
 
-function formatUsd(value, showDecimals = true) {
+function formatUsd(value, showDecimals = true, showDollar = true) {
     if (typeof value !== 'number' || !Number.isFinite(value))
         return '--';
 
     const digits = showDecimals ? 2 : 0;
-    return `$${value.toLocaleString('en-US', {
+    const prefix = showDollar ? '$' : '';
+    return `${prefix}${value.toLocaleString('en-US', {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     })}`;
@@ -140,10 +141,17 @@ const BtcPriceIndicator = GObject.registerClass(
                     this._renderMarket(this._lastMarket);
             });
 
+            this._showSymbolsChangedId = this._settings.connect('changed::show-symbols', () => {
+                this._syncShowSymbolsUi();
+                if (this._lastMarket)
+                    this._renderMarket(this._lastMarket);
+            });
+
             this._syncRefreshIntervalUi();
             this._syncFontSizeUi();
             this._syncMenuFontSizeUi();
             this._syncShowDecimalsUi();
+            this._syncShowSymbolsUi();
             this._fetchPrice();
             this._scheduleNextRefresh();
         }
@@ -301,6 +309,21 @@ const BtcPriceIndicator = GObject.registerClass(
             });
             this.menu.addMenuItem(this._decimalsItem);
 
+            this._symbolsItem = new PopupMenu.PopupSwitchMenuItem(
+                'Show ₿ / $',
+                this._getShowSymbols()
+            );
+            this._symbolsItem.label.add_style_class_name('btc-menu-item-label');
+            this._menuItemLabels.push(this._symbolsItem.label);
+            this._symbolsItem.activate = () => {
+                this._symbolsItem.toggle();
+            };
+            this._symbolsItem.connect('toggled', (_item, state) => {
+                if (this._settings && this._settings.get_boolean('show-symbols') !== state)
+                    this._settings.set_boolean('show-symbols', state);
+            });
+            this.menu.addMenuItem(this._symbolsItem);
+
             const intervalHeader = new PopupMenu.PopupSeparatorMenuItem('Refresh Interval');
             if (intervalHeader.label) {
                 intervalHeader.label.add_style_class_name('btc-menu-section-title');
@@ -400,6 +423,16 @@ const BtcPriceIndicator = GObject.registerClass(
 
         _syncShowDecimalsUi() {
             this._decimalsItem?.setToggleState(this._getShowDecimals());
+        }
+
+        _getShowSymbols() {
+            return this._settings?.get_boolean('show-symbols') ?? true;
+        }
+
+        _syncShowSymbolsUi() {
+            const show = this._getShowSymbols();
+            this._btcIcon.visible = show;
+            this._symbolsItem?.setToggleState(show);
         }
 
         _getRefreshInterval() {
@@ -517,13 +550,13 @@ const BtcPriceIndicator = GObject.registerClass(
 
         _renderMarket(market) {
             const showDecimals = this._getShowDecimals();
-            const formattedPrice = formatUsd(market.price, showDecimals);
-            this._label.set_text(formattedPrice);
+            const showSymbols = this._getShowSymbols();
+            this._label.set_text(formatUsd(market.price, showDecimals, showSymbols));
 
             if (market.dayLow !== null && market.dayHigh !== null) {
                 this._rangeItem.visible = true;
                 this._rangeItem.label.set_text(
-                    `24h: ${formatUsd(market.dayLow, showDecimals)} - ${formatUsd(market.dayHigh, showDecimals)}`
+                    `24h: ${formatUsd(market.dayLow, showDecimals, true)} - ${formatUsd(market.dayHigh, showDecimals, true)}`
                 );
             } else {
                 this._rangeItem.visible = false;
@@ -570,6 +603,10 @@ const BtcPriceIndicator = GObject.registerClass(
                 if (this._showDecimalsChangedId) {
                     this._settings.disconnect(this._showDecimalsChangedId);
                     this._showDecimalsChangedId = 0;
+                }
+                if (this._showSymbolsChangedId) {
+                    this._settings.disconnect(this._showSymbolsChangedId);
+                    this._showSymbolsChangedId = 0;
                 }
             }
 
