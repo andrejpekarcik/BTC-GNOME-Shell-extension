@@ -29,10 +29,69 @@ export default class BtcPricePreferences extends ExtensionPreferences {
         page.add(appearanceGroup);
 
         const fontSizeRow = Adw.SpinRow.new_with_range(9, 36, 1);
-        fontSizeRow.set_title('Font Size (px)');
-        fontSizeRow.set_subtitle('Adjust the Pixeloid ticker and menu font size');
+        fontSizeRow.set_title('Panel Font Size (px)');
+        fontSizeRow.set_subtitle('Adjust the Pixeloid BTC ticker size in the top panel');
         settings.bind('font-size', fontSizeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(fontSizeRow);
+
+        const menuFontRow = new Adw.ActionRow({
+            title: 'Menu Text Font Size',
+            subtitle: 'Adjust text size inside the BTC dropdown menu',
+        });
+
+        const menuFontBox = new Gtk.Box({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            spacing: 8,
+            valign: Gtk.Align.CENTER,
+        });
+
+        const menuFontScale = new Gtk.Scale({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            adjustment: new Gtk.Adjustment({
+                lower: 9,
+                upper: 36,
+                step_increment: 1,
+                page_increment: 2,
+                value: settings.get_int('menu-font-size'),
+            }),
+            digits: 0,
+            draw_value: false,
+            width_request: 160,
+            valign: Gtk.Align.CENTER,
+        });
+
+        const menuFontValueLabel = new Gtk.Label({
+            label: `${settings.get_int('menu-font-size')}px`,
+            width_chars: 4,
+            xalign: 1,
+            valign: Gtk.Align.CENTER,
+        });
+
+        let syncingMenuFont = false;
+        const syncMenuFontPref = () => {
+            const current = settings.get_int('menu-font-size');
+            syncingMenuFont = true;
+            if (Math.round(menuFontScale.get_value()) !== current)
+                menuFontScale.set_value(current);
+            menuFontValueLabel.set_label(`${current}px`);
+            syncingMenuFont = false;
+        };
+
+        menuFontScale.connect('value-changed', () => {
+            if (syncingMenuFont)
+                return;
+            const next = Math.round(menuFontScale.get_value());
+            menuFontValueLabel.set_label(`${next}px`);
+            if (settings.get_int('menu-font-size') !== next)
+                settings.set_int('menu-font-size', next);
+        });
+
+        const menuFontChangedId = settings.connect('changed::menu-font-size', syncMenuFontPref);
+
+        menuFontBox.append(menuFontScale);
+        menuFontBox.append(menuFontValueLabel);
+        menuFontRow.add_suffix(menuFontBox);
+        appearanceGroup.add(menuFontRow);
 
         const decimalsRow = new Adw.ActionRow({
             title: 'Show Decimals',
@@ -75,6 +134,7 @@ export default class BtcPricePreferences extends ExtensionPreferences {
         const changedId = settings.connect('changed::refresh-interval', syncSelectedInterval);
         window.connect('close-request', () => {
             settings.disconnect(changedId);
+            settings.disconnect(menuFontChangedId);
             return false;
         });
 

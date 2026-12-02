@@ -83,6 +83,10 @@ stage,
     text-align: center;
 }
 
+.btc-font-slider {
+    min-width: 120px;
+}
+
 .btc-change-up {
     color: #57e389;
 }

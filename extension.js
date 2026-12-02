@@ -9,11 +9,13 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 const API_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=10d';
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 10;
 const DEFAULT_FONT_SIZE = 18;
+const DEFAULT_MENU_FONT_SIZE = 16;
 const MIN_FONT_SIZE = 9;
 const MAX_FONT_SIZE = 36;
 
@@ -96,6 +98,7 @@ const BtcPriceIndicator = GObject.registerClass(
             this._intervalItems = new Map();
             this._menuItemLabels = [];
             this._metaLabels = [];
+            this._updatingMenuFontSlider = false;
             this._decoder = new TextDecoder('utf-8');
             this._session = new Soup.Session({
                 timeout: 15,
@@ -135,6 +138,10 @@ const BtcPriceIndicator = GObject.registerClass(
                 this._syncFontSizeUi();
             });
 
+            this._menuFontSizeChangedId = this._settings.connect('changed::menu-font-size', () => {
+                this._syncMenuFontSizeUi();
+            });
+
             this._showDecimalsChangedId = this._settings.connect('changed::show-decimals', () => {
                 this._syncShowDecimalsUi();
                 if (this._lastMarket)
@@ -143,6 +150,7 @@ const BtcPriceIndicator = GObject.registerClass(
 
             this._syncRefreshIntervalUi();
             this._syncFontSizeUi();
+            this._syncMenuFontSizeUi();
             this._syncShowDecimalsUi();
             this._fetchPrice();
             this._scheduleNextRefresh();
@@ -187,7 +195,7 @@ const BtcPriceIndicator = GObject.registerClass(
             });
 
             const fontTitle = new St.Label({
-                text: 'Size',
+                text: 'Panel',
                 y_align: Clutter.ActorAlign.CENTER,
                 x_expand: true,
                 style_class: 'btc-menu-item-label',
@@ -232,6 +240,50 @@ const BtcPriceIndicator = GObject.registerClass(
             fontRow.add_child(fontTitle);
             fontRow.add_child(controls);
             this.menu.addMenuItem(fontRow);
+
+            const menuFontRow = new PopupMenu.PopupBaseMenuItem({
+                activate: false,
+            });
+
+            const menuFontTitle = new St.Label({
+                text: 'Menu',
+                y_align: Clutter.ActorAlign.CENTER,
+                style_class: 'btc-menu-item-label',
+            });
+            this._menuItemLabels.push(menuFontTitle);
+
+            const initialSliderPos =
+                (this._getMenuFontSize() - MIN_FONT_SIZE) / (MAX_FONT_SIZE - MIN_FONT_SIZE);
+            this._menuFontSlider = new Slider.Slider(initialSliderPos);
+            this._menuFontSlider.add_style_class_name('btc-font-slider');
+            this._menuFontSlider.x_expand = true;
+            this._menuFontSlider.y_align = Clutter.ActorAlign.CENTER;
+            this._menuFontSlider.connect('notify::value', () => {
+                if (this._updatingMenuFontSlider || !this._settings)
+                    return;
+                const next = Math.round(
+                    MIN_FONT_SIZE + this._menuFontSlider.value * (MAX_FONT_SIZE - MIN_FONT_SIZE)
+                );
+                if (next !== this._settings.get_int('menu-font-size')) {
+                    this._updatingMenuFontSlider = true;
+                    try {
+                        this._settings.set_int('menu-font-size', next);
+                    } finally {
+                        this._updatingMenuFontSlider = false;
+                    }
+                }
+            });
+
+            this._menuFontValueLabel = new St.Label({
+                text: `${DEFAULT_MENU_FONT_SIZE}px`,
+                style_class: 'btc-font-value',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+
+            menuFontRow.add_child(menuFontTitle);
+            menuFontRow.add_child(this._menuFontSlider);
+            menuFontRow.add_child(this._menuFontValueLabel);
+            this.menu.addMenuItem(menuFontRow);
 
             this._decimalsItem = new PopupMenu.PopupSwitchMenuItem(
                 'Show Decimals',
@@ -293,21 +345,10 @@ const BtcPriceIndicator = GObject.registerClass(
 
         _syncFontSizeUi() {
             const size = this._getFontSize();
-            const itemSize = Math.max(11, size - 2);
-            const metaSize = Math.max(10, size - 4);
 
             this._btcIcon.set_style(`font-size: ${size}px;`);
             this._label.set_style(`font-size: ${size}px;`);
-            this._priceItem.label.set_style(`font-size: ${size}px;`);
-
-            for (const label of this._menuItemLabels)
-                label.set_style(`font-size: ${itemSize}px;`);
-
-            for (const label of this._metaLabels)
-                label.set_style(`font-size: ${metaSize}px;`);
-
             this._fontValueLabel.set_text(`${size}px`);
-            this._fontValueLabel.set_style(`font-size: ${metaSize}px;`);
 
             const canDec = size > MIN_FONT_SIZE;
             const canInc = size < MAX_FONT_SIZE;
@@ -315,6 +356,41 @@ const BtcPriceIndicator = GObject.registerClass(
             this._fontDecBtn.opacity = canDec ? 255 : 110;
             this._fontIncBtn.reactive = canInc;
             this._fontIncBtn.opacity = canInc ? 255 : 110;
+        }
+
+        _getMenuFontSize() {
+            const value = this._settings?.get_int('menu-font-size') ?? DEFAULT_MENU_FONT_SIZE;
+            return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, value));
+        }
+
+        _syncMenuFontSizeUi() {
+            const size = this._getMenuFontSize();
+            const priceSize = Math.min(MAX_FONT_SIZE, size + 2);
+            const metaSize = Math.max(9, size - 2);
+
+            this._priceItem.label.set_style(`font-size: ${priceSize}px;`);
+
+            for (const label of this._menuItemLabels)
+                label.set_style(`font-size: ${size}px;`);
+
+            for (const label of this._metaLabels)
+                label.set_style(`font-size: ${metaSize}px;`);
+
+            this._fontValueLabel.set_style(`font-size: ${metaSize}px;`);
+            this._menuFontValueLabel.set_text(`${size}px`);
+            this._menuFontValueLabel.set_style(`font-size: ${metaSize}px;`);
+
+            if (!this._updatingMenuFontSlider) {
+                const targetSliderValue = (size - MIN_FONT_SIZE) / (MAX_FONT_SIZE - MIN_FONT_SIZE);
+                if (Math.abs(this._menuFontSlider.value - targetSliderValue) > 0.001) {
+                    this._updatingMenuFontSlider = true;
+                    try {
+                        this._menuFontSlider.value = targetSliderValue;
+                    } finally {
+                        this._updatingMenuFontSlider = false;
+                    }
+                }
+            }
         }
 
         _getShowDecimals() {
@@ -498,6 +574,10 @@ const BtcPriceIndicator = GObject.registerClass(
                 if (this._fontSizeChangedId) {
                     this._settings.disconnect(this._fontSizeChangedId);
                     this._fontSizeChangedId = 0;
+                }
+                if (this._menuFontSizeChangedId) {
+                    this._settings.disconnect(this._menuFontSizeChangedId);
+                    this._menuFontSizeChangedId = 0;
                 }
                 if (this._showDecimalsChangedId) {
                     this._settings.disconnect(this._showDecimalsChangedId);
