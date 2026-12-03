@@ -3,7 +3,7 @@
 A lightweight GNOME Shell (45–50) top-panel extension that displays the live Bitcoin price in USD from Yahoo Finance (`https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=10d`), styled with the locally installed **Pixeloid Mono** and **Pixeloid Sans** fonts.
 
 ## Features
-- Shows `₿ $<price>` directly in the GNOME Shell top bar using **Pixeloid Mono**.
+- Shows `₿ $<price>` and a grayscale 1-day (24h) sparkline graph (sized to match the displayed price width) directly in the GNOME Shell top bar using **Pixeloid Mono**.
 - Applies **Pixeloid Sans** (and **Pixeloid Mono** for monospace areas) across the entire GNOME Shell UI (top bar, overview, menus, quick settings, notifications, dialogs) while enabled; disabling the extension automatically restores the default GNOME Shell font.
 - Dropdown menu styled with **Pixeloid Sans** and **Pixeloid Mono**:
   - Current BTC/USD price and 24h percentage change

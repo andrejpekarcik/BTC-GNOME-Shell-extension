@@ -36,6 +36,11 @@ stage,
     padding: 0 4px 0 2px;
 }
 
+.btc-ticker-sparkline {
+    margin-left: 6px;
+    margin-right: 2px;
+}
+
 .btc-ticker-menu {
     font-family: "Pixeloid Sans", sans-serif !important;
 }

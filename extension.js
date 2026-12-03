@@ -1,3 +1,4 @@
+import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -11,7 +12,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
-const API_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=10d';
+const API_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=15m&range=2d';
+const SPARKLINE_WINDOW_SECONDS = 24 * 60 * 60;
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 10;
 const DEFAULT_FONT_SIZE = 18;
@@ -69,11 +71,48 @@ function extractMarketData(payload) {
             changePercent = null;
     }
 
+    const timestamps = result?.timestamp;
+    const closes = result?.indicators?.quote?.[0]?.close;
+    const allPoints = [];
+
+    if (Array.isArray(closes)) {
+        for (let i = 0; i < closes.length; i++) {
+            const close = closes[i];
+            if (typeof close !== 'number' || !Number.isFinite(close))
+                continue;
+            const ts = Array.isArray(timestamps) && typeof timestamps[i] === 'number'
+                ? timestamps[i]
+                : null;
+            allPoints.push({ ts, value: close });
+        }
+    }
+
+    let history = [];
+    if (allPoints.length > 0) {
+        const latestTs = typeof meta?.regularMarketTime === 'number'
+            ? meta.regularMarketTime
+            : allPoints[allPoints.length - 1].ts;
+
+        if (typeof latestTs === 'number') {
+            const cutoff = latestTs - SPARKLINE_WINDOW_SECONDS;
+            history = allPoints
+                .filter(p => p.ts === null || p.ts >= cutoff)
+                .map(p => p.value);
+        }
+
+        if (history.length < 2)
+            history = allPoints.map(p => p.value);
+
+        if (history.length > 0 && history[history.length - 1] !== price)
+            history.push(price);
+    }
+
     return {
         price,
         changePercent,
         dayHigh: typeof meta?.regularMarketDayHigh === 'number' ? meta.regularMarketDayHigh : null,
         dayLow: typeof meta?.regularMarketDayLow === 'number' ? meta.regularMarketDayLow : null,
+        history,
     };
 }
 
@@ -86,6 +125,7 @@ const BtcPriceIndicator = GObject.registerClass(
             this._destroyed = false;
             this._hasLoadedOnce = false;
             this._lastMarket = null;
+            this._sparklinePoints = [];
             this._timeoutId = 0;
             this._cancellable = null;
             this._intervalItems = new Map();
@@ -116,8 +156,18 @@ const BtcPriceIndicator = GObject.registerClass(
                 style_class: 'btc-ticker-label',
             });
 
+            this._sparkline = new St.DrawingArea({
+                style_class: 'btc-ticker-sparkline',
+                y_align: Clutter.ActorAlign.CENTER,
+                visible: false,
+            });
+            this._sparkline.connect('repaint', area => {
+                this._drawSparkline(area);
+            });
+
             box.add_child(this._btcIcon);
             box.add_child(this._label);
+            box.add_child(this._sparkline);
             this.add_child(box);
 
             this._buildMenu();
@@ -373,6 +423,7 @@ const BtcPriceIndicator = GObject.registerClass(
             this._btcIcon.set_style(`font-size: ${size}px;`);
             this._label.set_style(`font-size: ${size}px;`);
             this._fontValueLabel.set_text(`${size}px`);
+            this._syncSparklineSize();
 
             const canDec = size > MIN_FONT_SIZE;
             const canInc = size < MAX_FONT_SIZE;
@@ -553,6 +604,15 @@ const BtcPriceIndicator = GObject.registerClass(
             const showSymbols = this._getShowSymbols();
             this._label.set_text(formatUsd(market.price, showDecimals, showSymbols));
 
+            this._sparklinePoints = Array.isArray(market.history) ? market.history : [];
+            if (this._sparklinePoints.length >= 2) {
+                this._sparkline.visible = true;
+                this._syncSparklineSize();
+                this._sparkline.queue_repaint();
+            } else {
+                this._sparkline.visible = false;
+            }
+
             if (market.dayLow !== null && market.dayHigh !== null) {
                 this._rangeItem.visible = true;
                 this._rangeItem.label.set_text(
@@ -560,6 +620,96 @@ const BtcPriceIndicator = GObject.registerClass(
                 );
             } else {
                 this._rangeItem.visible = false;
+            }
+        }
+
+        _syncSparklineSize() {
+            if (!this._sparkline)
+                return;
+
+            const size = this._getFontSize();
+            const [, natWidth] = this._label.get_preferred_width(-1);
+            const textLen = Math.max(5, (this._label.get_text() || '').length);
+            const estimatedWidth = Math.round(textLen * size * 0.62);
+            const targetWidth = natWidth > 0 ? natWidth : estimatedWidth;
+
+            const width = Math.round(Math.max(44, Math.min(200, targetWidth)));
+            const height = Math.max(12, Math.round(size * 0.85));
+
+            this._sparkline.set_size(width, height);
+            if (this._sparkline.visible)
+                this._sparkline.queue_repaint();
+        }
+
+        _drawSparkline(area) {
+            const cr = area.get_context();
+            try {
+                const [width, height] = area.get_surface_size();
+                const points = this._sparklinePoints;
+                if (width < 4 || height < 4 || points.length < 2)
+                    return;
+
+                const themeNode = area.get_theme_node();
+                const fg = themeNode.get_foreground_color();
+                const lum = (0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue) / 255;
+
+                let min = points[0];
+                let max = points[0];
+                for (let i = 1; i < points.length; i++) {
+                    if (points[i] < min)
+                        min = points[i];
+                    if (points[i] > max)
+                        max = points[i];
+                }
+
+                const padX = 2;
+                const padY = 2;
+                const plotW = Math.max(1, width - padX * 2);
+                const plotH = Math.max(1, height - padY * 2);
+                const span = max - min;
+
+                const toX = idx => padX + (idx / (points.length - 1)) * plotW;
+                const toY = val => (span === 0
+                    ? padY + plotH / 2
+                    : padY + (1 - (val - min) / span) * plotH);
+
+                const startY = Math.round(toY(points[0])) + 0.5;
+                cr.save();
+                cr.setSourceRGBA(lum, lum, lum, 0.28);
+                cr.setLineWidth(1);
+                cr.setDash([2, 2], 0);
+                cr.moveTo(padX, startY);
+                cr.lineTo(width - padX, startY);
+                cr.stroke();
+                cr.restore();
+
+                cr.newPath();
+                cr.moveTo(toX(0), toY(points[0]));
+                for (let i = 1; i < points.length; i++)
+                    cr.lineTo(toX(i), toY(points[i]));
+                cr.lineTo(toX(points.length - 1), height - padY);
+                cr.lineTo(toX(0), height - padY);
+                cr.closePath();
+                cr.setSourceRGBA(lum, lum, lum, 0.16);
+                cr.fill();
+
+                cr.newPath();
+                cr.moveTo(toX(0), toY(points[0]));
+                for (let i = 1; i < points.length; i++)
+                    cr.lineTo(toX(i), toY(points[i]));
+                cr.setSourceRGBA(lum, lum, lum, 0.9);
+                cr.setLineWidth(1.4);
+                cr.setLineJoin(Cairo.LineJoin.ROUND);
+                cr.setLineCap(Cairo.LineCap.ROUND);
+                cr.stroke();
+
+                const lastX = toX(points.length - 1);
+                const lastY = toY(points[points.length - 1]);
+                cr.setSourceRGBA(lum, lum, lum, 1.0);
+                cr.rectangle(Math.round(lastX) - 1, Math.round(lastY) - 1, 2.5, 2.5);
+                cr.fill();
+            } finally {
+                cr.$dispose();
             }
         }
 
@@ -612,6 +762,7 @@ const BtcPriceIndicator = GObject.registerClass(
 
             this._settings = null;
             this._lastMarket = null;
+            this._sparklinePoints = [];
             this._intervalItems.clear();
             this._menuItemLabels = [];
             this._metaLabels = [];
